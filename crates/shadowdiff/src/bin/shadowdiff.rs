@@ -48,8 +48,9 @@ fn main() {
                 if report.has_mismatches() {
                     total += report.mismatches().len();
                     println!("input: {input:?} -> legacy: {:?}", report.output());
+                    print!("{}", report.render());
                     for fp in report.fingerprints() {
-                        println!("  mismatch: {fp}");
+                        println!("  fingerprint: {fp}");
                     }
                 } else {
                     println!("input: {input:?} -> parity ok ({:?})", report.output());

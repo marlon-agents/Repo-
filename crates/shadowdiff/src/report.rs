@@ -1,10 +1,27 @@
+use serde::Serialize;
 use serde_json::Value;
 use std::fmt;
 
 use crate::diff::ValueDiff;
 use crate::normalize::canonical;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+fn display_path(path: &str) -> String {
+    let trimmed = path.trim_start_matches('.');
+    if trimmed.is_empty() {
+        "<root>".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn fmt_val(v: &Option<Value>) -> String {
+    match v {
+        Some(v) => canonical(v),
+        None => "<absent>".to_string(),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 pub enum DiffKind {
     Changed,
     Added,
@@ -22,12 +39,25 @@ impl fmt::Display for DiffKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Mismatch {
     pub path: String,
     pub kind: DiffKind,
     pub legacy: Option<Value>,
     pub new: Option<Value>,
+}
+
+impl fmt::Display for Mismatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "[{}] {}: legacy={} new={}",
+            self.kind,
+            display_path(&self.path),
+            fmt_val(&self.legacy),
+            fmt_val(&self.new)
+        )
+    }
 }
 
 impl Mismatch {
@@ -55,7 +85,7 @@ impl Mismatch {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 pub struct Fingerprint {
     pub path: String,
     pub kind: DiffKind,
@@ -68,11 +98,7 @@ impl fmt::Display for Fingerprint {
         write!(
             f,
             "path: {} | kind: {} | legacy: {}B | new: {}B",
-            if self.path.is_empty() {
-                "<root>".to_string()
-            } else {
-                self.path.trim_start_matches('.').to_string()
-            },
+            display_path(&self.path),
             self.kind,
             self.legacy_size,
             self.new_size
@@ -83,14 +109,21 @@ impl fmt::Display for Fingerprint {
 pub struct Report<O> {
     output: O,
     mismatches: Vec<Mismatch>,
+    tolerated: usize,
     dry_run: bool,
 }
 
 impl<O> Report<O> {
-    pub(crate) fn new(output: O, mismatches: Vec<Mismatch>, dry_run: bool) -> Self {
+    pub(crate) fn new(
+        output: O,
+        mismatches: Vec<Mismatch>,
+        tolerated: usize,
+        dry_run: bool,
+    ) -> Self {
         Report {
             output,
             mismatches,
+            tolerated,
             dry_run,
         }
     }
@@ -116,6 +149,26 @@ impl<O> Report<O> {
         fps.sort();
         fps.dedup();
         fps
+    }
+
+    pub fn tolerated_count(&self) -> usize {
+        self.tolerated
+    }
+
+    pub fn first_mismatch(&self) -> Option<&Mismatch> {
+        self.mismatches.first()
+    }
+
+    pub fn render(&self) -> String {
+        let mut s = format!(
+            "shadowdiff report: {} mismatch(es), {} tolerated\n",
+            self.mismatches.len(),
+            self.tolerated
+        );
+        for m in &self.mismatches {
+            s.push_str(&format!("  {m}\n"));
+        }
+        s
     }
 
     pub fn dry_run_warning(&self) -> Option<String> {

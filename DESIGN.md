@@ -27,10 +27,10 @@ permitirá a um agente de código investigar e corrigir os mismatches.
 | # | Técnica no case Anthropic | Status |
 |---|---------------------------|--------|
 | R1 | Rodar original e nova com a mesma entrada, retornando sempre a da original | ✅ core (Fase 1) |
-| R2 | Comparar saída em checkpoints por etapa | 🔜 Fase 2 |
+| R2 | Comparar saída em checkpoints por etapa | ⚠️ Fase 2: `first_mismatch()`; relatório completo na Fase 2+ |
 | R3 | Fingerprint de cada diff para agrupar um mesmo bug entre milhares de registros | ✅ core (Fase 1) |
-| R4 | Normalização antes de comparar (JSON canônico, ordem de chaves) | ✅ core (Fase 1); tolerâncias ficam na Fase 2 |
-| R5 | Replay de recurso não-determinístico | 🔜 Fase 2 |
+| R4 | Normalização antes de comparar (JSON canônico, ordem de chaves) + tolerâncias por path | ✅ Fase 2 (`.tolerate(...)`) |
+| R5 | Replay de recurso não-determinístico (roda 1x, ambas as versões recebem o mesmo valor via tupla de input) | ✅ Fase 2 (padrão coberto por teste)
 | R6 | Suprimir efeitos colaterais da versão nova | ⚠️ v0.1: flag `DryRun` com aviso explícito; interceptação real na Fase 3 |
 | R7 | Registrar a forma do diff, não o conteúdo sensível | ✅ paths/formatos, sem conteúdo de requisição |
 | R8 | Agrupar por tipo e alertar só em tipo novo | 🔜 pós-v0.1 |
@@ -57,7 +57,6 @@ if report.has_mismatches() {
 
 - Comparação de concorrência/races
 - Interceptação real de efeitos colaterais (DryRun avisa que não intercepta ainda)
-- Tolerâncias configuráveis para campos não-determinísticos
 - Coordenador com alertas (R8), loop externo (R10), UI web
 - Servidor MCP
 
@@ -70,8 +69,8 @@ if report.has_mismatches() {
 
 ## 7. Roadmap
 
-- Fase 1 ✅ core mínimo + testes (esta entrega)
-- Fase 2: relatório/TUI + tolerâncias + replay (R2, R5)
+- Fase 1 ✅ core mínimo + testes
+- Fase 2 ✅ tolerâncias por path (`.tolerate`), replay via tupla de input, relatório humano (`render()`) + JSON, `first_mismatch`
 - Fase 3: dry-run real (R6)
 - Fase 4: MCP server (R9)
 - Fase 5: polimento de lançamento (README com demo, exemplos, CI)
